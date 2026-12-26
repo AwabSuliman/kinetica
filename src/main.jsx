@@ -1,24 +1,41 @@
-import React from 'react';
+import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {useRobot} from './useRobot.js';
-import {Metric,JointTelemetry,ErrorChart,fmt} from './Telemetry.jsx';
+import {CameraOverlay} from './CameraOverlay.jsx';
+import {Inspector} from './Inspector.jsx';
+import {ErrorChart} from './Telemetry.jsx';
 import './style.css';
+const fmt=n=>n.toFixed(2);
 function App(){
- const r=useRobot(),{state,mode,hold,visionStatus,tracking}=r;
- return <div className="app">
- <header><div className="brand"><span className="logo">K<span>·</span></span><div><strong>kinetica<span className="accent">.</span></strong><small>VISION-GUIDED ROBOTICS</small></div></div><div className="header-right"><span className="live"><i/> LOCAL SIMULATION</span><button className="quiet" onClick={r.exportRun}>Export session ↗</button></div></header>
- <main><section className="intro"><div><div className="eyebrow">TELEOPERATION LAB</div><h1>Robot teleoperation</h1><p>Control a simulated manipulator with hand landmarks or direct position commands.</p></div><div className="actions"><button onClick={r.reset}>Reset</button><button className="primary" onClick={r.demo}>▶ Run sorting demo</button></div></section>
- <div className="stats"><Metric label="Parts sorted" value={state.placed+' / 3'} detail="Pick-and-place task"/><Metric label="Position error" value={(state.error*100).toFixed(1)} unit="cm" detail="Target → end effector"/><Metric label="Safety interventions" value={state.rejections} detail="Rejected motion transitions"/><Metric label="Runtime" value={Math.floor(state.elapsed)+'s'} detail="Simulation time"/></div>
- <div className="workspace"><section className="panel scene"><div className="panel-head"><div><h2>Robot workspace</h2><p>3-DOF arm · world coordinates</p></div><span className={'status '+(hold||state.blocked?'warn':'')}>{hold?'PAUSED':state.blocked?'BLOCKED':state.projected?'REACH LIMIT':'ACTIVE'}</span></div><div className="stage"><canvas ref={r.canvas} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);r.pointer(e);}} onPointerMove={e=>{if(e.buttons&1)r.pointer(e);}} aria-label="Interactive robotic arm workspace"/><div className="stage-top"><span>ISOMETRIC VIEW</span><span>m</span></div><div className="legend"><span><i className="dot mint"/> Endpoint path</span><span><i className="dot gold"/> Keep-out volume</span><span><i className="cross"/> Target</span></div></div><div className="scene-footer"><span>{state.blocked?'Motion rejected: '+state.blocked:state.projected?'Target projected onto reachable workspace':mode==='demo'?'Autonomous sorting sequence running':mode==='camera'?'Hand tracking drives the target pose':'Drag in the workspace to move the target.'}</span><button className={hold?'primary':'danger'} onClick={r.togglePause}>{hold?'Resume':'Ⅱ Pause motion'}</button></div></section>
- <aside className="side"><section className="panel control"><div className="panel-head"><div><h2>Input control</h2><p>Set the desired endpoint</p></div></div><div className="panel-body"><div className="tabs"><button className={mode==='manual'?'selected':''} onClick={r.manual}>Manual</button><button className={mode==='camera'?'selected':''} onClick={r.startCamera}>Webcam</button><button className={mode==='demo'?'selected':''} onClick={r.demo}>Demo</button></div>
- <div className="camera"><video ref={r.video} muted playsInline/><canvas ref={r.overlay} width="640" height="480"/>{visionStatus!=='ready'&&<div className="camera-empty"><div className="camera-icon">◎</div><strong>{visionStatus==='loading'?'Loading hand model…':'Camera offline'}</strong><small>{visionStatus==='loading'?'Downloading model and runtime':'Enable webcam to track 21 hand landmarks'}</small>{visionStatus!=='loading'&&<button onClick={r.startCamera}>Enable camera</button>}</div>}{visionStatus==='ready'&&<span className="camera-tag">{tracking.present?'HAND DETECTED':'NO HAND · HOLDING'}</span>}</div>
- {visionStatus==='ready'&&<button className="calibrate" onClick={r.calibrate}>Calibrate hand depth</button>}
- {r.visionError&&<p className="error">{r.visionError}</p>}
- <div className="micro"><span>Inference <b>{tracking.present?tracking.ms.toFixed(1)+' ms':'—'}</b></span><span>Camera FPS <b>{tracking.present?tracking.fps:'—'}</b></span></div>
- <div className="form-label"><label htmlFor="height">Target height</label><b>{fmt(mode==='manual'?r.height:state.target.y)} m</b></div><input id="height" type="range" min=".18" max="2.10" step=".01" value={mode==='manual'?r.height:state.target.y} disabled={mode!=='manual'||hold} onChange={e=>r.changeHeight(Number(e.target.value))}/>
- <button className={'grip '+(state.grip?'closed':'')} disabled={mode!=='manual'||hold} onClick={r.toggleGrip}><span>{state.grip?'◈  Open gripper':'◇  Close gripper'}</span><kbd>Space</kbd></button>
- <p className="hint">{mode==='camera'?'Move hand left/right and up/down; move toward camera for depth. Pinch to grab.':state.held?'Holding part '+state.held:'Move over a part, lower height to 0.18 m, then close the gripper.'}</p></div></section><JointTelemetry state={state}/></aside></div>
- <section className="panel history"><div className="panel-head"><div><h2>Tracking error</h2><p>Recent endpoint error · approximately 10 Hz</p></div><span className="muted">Last 80 samples</span></div><ErrorChart samples={state.samples}/><div className="history-foot"><span><i className="dot mint"/> Euclidean position error</span><span>Grasp misses: {state.failures}</span><span>Camera frames are processed in your browser.</span></div></section>
- </main><footer><span>kinetica / v0.1.0</span><span>Analytic IK · collision checks · MediaPipe hand landmarks</span></footer></div>;
+ const r=useRobot(),{state,hold,mode,tool}=r;
+ const [inspector,setInspector]=useState(true),[trace,setTrace]=useState(false),[view,setView]=useState('isometric');
+ const changeView=v=>{setView(v);r.setView(v);};
+ const elapsed=state.elapsed.toFixed(1);
+ const status=hold?'Paused':state.blocked?'Motion blocked':state.projected?'Reach limit':'Ready';
+ return <div className="workbench">
+  <header className="appbar">
+   <div className="brand"><span className="brand-mark"><i/><i/><i/></span><strong>kinetica</strong><span className="brand-divider"/><span className="workspace-name">Robot workspace</span></div>
+   <div className="session-actions"><button className="toolbar-button secondary" onClick={r.reset}>↺ Reset</button><button className={'toolbar-button '+(hold?'run-button':'secondary')} onClick={r.togglePause}>{hold?'▶ Resume':'Ⅱ Pause'}</button><button className="toolbar-button run-button" onClick={r.demo}>▶ <span>Run demo</span></button><button className="toolbar-button export-button" title="Export session" aria-label="Export session" onClick={r.exportRun}>⇩ <span>Export</span></button></div>
+   <button className={'toolbar-button inspector-toggle '+(inspector?'active':'')} onClick={()=>setInspector(!inspector)} aria-expanded={inspector}>▥ <span>Inspector</span></button>
+  </header>
+  <main className="workspace-layout">
+   <section className="viewport-column">
+    <div className="viewport-toolbar"><div className="tools">{[['target','⌖','Target'],['orbit','◉','Orbit'],['pan','✥','Pan']].map(([key,symbol,label])=><button key={key} className={tool===key?'active':''} onClick={()=>r.setTool(key)} title={label} aria-pressed={tool===key}><span>{symbol}</span>{label}</button>)}<span className="tool-divider"/><button onClick={r.zoomOut} title="Zoom out" aria-label="Zoom out">−</button><button onClick={r.zoomIn} title="Zoom in" aria-label="Zoom in">+</button><button onClick={()=>{setView('isometric');r.resetView();}} title="Fit scene">⛶ <span className="tool-label">Fit</span></button></div>
+    <div className="view-controls"><select value={view} onChange={e=>changeView(e.target.value)} aria-label="Camera view"><option value="isometric">Isometric</option><option value="top">Top</option><option value="front">Front</option></select><span className="view-format">{r.renderMode}</span></div></div>
+    <div className={'viewport tool-'+tool}>
+     <canvas className="world-canvas" ref={r.canvas} onPointerDown={r.pointerDown} onPointerMove={r.pointerMove} onPointerUp={r.pointerUp} onPointerCancel={r.pointerUp} onLostPointerCapture={r.pointerUp} onContextMenu={e=>e.preventDefault()} aria-label="Interactive 3D robot workspace"/>
+     <div className="viewport-caption"><span className={'indicator '+(hold||state.blocked?'alert':'on')}/>{status}<span className="label-divider"/> <span>3-axis manipulator</span></div>
+     <div className="world-key"><div><span className="key-swatch target-swatch"/>Target</div><div><span className="key-swatch obstacle-swatch"/>Keep-out volume</div><div><span className="key-swatch drop-swatch"/>Drop zone</div></div>
+     <div className="axis-legend"><span className="axis-x">X</span><span className="axis-y">Y</span><span className="axis-z">Z</span><span>World</span></div>
+     {r.renderMode==='unavailable'&&<div className="render-error">WebGL initialization failed. Try another browser.</div>}
+     <CameraOverlay robot={r}/>
+    </div>
+    <div className="viewport-status"><span>{state.blocked?state.blocked:tool==='target'?'Drag to position target · Shift + drag to pan':tool==='orbit'?'Drag to orbit · Scroll to zoom':'Drag to pan · Scroll to zoom'}</span><span className="pose-readout">TCP <b>X {fmt(state.tip.x)}</b><b>Y {fmt(state.tip.y)}</b><b>Z {fmt(state.tip.z)}</b> m</span></div>
+    <section className={'trace-panel '+(trace?'expanded':'')}><button className="trace-toggle" aria-expanded={trace} onClick={()=>setTrace(!trace)}><span>{trace?'▾':'▸'} Motion telemetry</span><span className="trace-readout">Error <b>{(state.error*100).toFixed(1)} cm</b></span></button>{trace&&<div className="trace-body"><ErrorChart samples={state.samples}/></div>}</section>
+   </section>
+   {inspector&&<Inspector robot={r}/>}
+  </main>
+  <footer className="statusbar"><div><span className={'indicator '+(state.blocked||hold?'alert':'on')}/>{status}<span className="status-divider"/><span>Mode: {mode==='camera'?'Webcam':mode==='demo'?'Demo':'Manual'}</span></div><div className="session-metrics"><span>Parts <b>{state.placed}/3</b></span><span>Interventions <b>{state.rejections}</b></span><span>Time <b>{elapsed}s</b></span></div></footer>
+ </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
