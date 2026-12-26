@@ -2,6 +2,7 @@ import {cameraBasis,add,sub,mul,norm,xyz} from './camera.js';
 import {Geometry,color} from './geometry.js';
 import {forward,OBSTACLE,BIN} from './robot.js';
 const VERT=`
+precision mediump float;
 attribute vec3 aPosition;
 attribute vec3 aNormal;
 attribute vec3 aColor;
