@@ -1,0 +1,77 @@
+# Kinetica
+
+A webcam-driven robotic arm teleoperation sandbox. Move a hand in front of a laptop camera to command a virtual end effector, pinch to grasp parts, and sort them into a drop zone — no physical hardware required.
+
+## Quick start
+
+Requirements: Node.js 22+ and a recent browser.
+
+```bash
+npm ci
+npm test
+npm run dev
+```
+
+Open http://localhost:4173. Click **Run sorting demo** to watch three parts move to the drop zone. The manual and demo modes run without a camera or internet. To use the webcam, enable camera access in your browser; the pinned MediaPipe model and WASM runtime download on first use. Frames are processed client-side.
+
+`npm run build` also produces `dist/preview.html`, an offline single-file preview for manual and demonstration modes. Use localhost for webcam mode.
+
+## Controls
+
+- **Manual:** adjust the height slider, then drag the target crosshair on the workspace to set lateral and forward position. Press Space or the gripper button to grasp a nearby part. Lower the endpoint over the drop zone and release.
+- **Webcam:** show one hand; the hand's middle-finger base controls lateral/vertical motion. Apparent palm size is a relative depth proxy, not physical depth. Click Calibrate hand depth while holding a comfortable neutral position. Pinch your thumb and index finger to close the gripper; release to open it. Tracking loss freezes motion and retains the currently grasped part.
+- **Demo:** execute a scripted three-part pick-and-place sequence.
+- **Pause:** freeze movement. Escape pauses; use Resume to continue.
+- **Export session:** download timestamped JSON telemetry for analysis.
+
+## Architecture
+
+```text
+Camera → MediaPipe 21 landmarks → EMA + pinch hysteresis
+                                      ↓
+Manual input / demo waypoints → Cartesian target (x, y, z)
+                                      ↓
+             workspace clamp → analytic inverse kinematics
+                                      ↓
+          joint velocity limit → interpolated collision test
+                                      ↓
+             forward kinematics → gripper / part state
+                                      ↓
+                   canvas workspace + React telemetry
+```
+
+### Kinematic model
+
+Three revolute joints: base yaw, shoulder pitch and elbow pitch. Link lengths are 1.15 and 1.05 simulation meters; shoulder height is 0.48 m.
+
+For Cartesian target (x,y,z), let r = hypot(x,z), h = y - shoulder height. Project (r,h) into the reachable annulus. Use the cosine law to solve the elbow angle and atan2 to solve yaw and shoulder. Forward kinematics reconstruct the endpoint; the resulting Euclidean error is displayed live.
+
+The controller limits individual joint-velocity steps to 2.5 rad/s. Each proposed motion is subdivided and sampled against a padded cylindrical keep-out volume and table clearance. It rejects unsafe simulated poses rather than planning around obstacles.
+
+### Computer vision
+
+Uses Google's pretrained MediaPipe Hand Landmarker, not a custom-trained model. Thumb–index distance is normalized by palm length before thresholding. Separate close/open thresholds (0.30 and 0.44) reduce chatter, and an exponential moving average (alpha 0.25) smooths Cartesian commands. Apparent palm size provides relative depth; calibration sets a neutral scale.
+
+### Evaluation
+
+`npm test` runs deterministic forward/inverse kinematics checks, unreachable-target cases, collision rejection, sorting task completion, and gesture stability checks.
+
+`npm run benchmark` reports simulated task completion, endpoint error, rejected motions, and IK round-trip accuracy. These are simulation results, not real robot or live camera performance.
+
+## Limitations and next steps
+
+- Kinematic visualization only: no rigid-body dynamics, torque, friction, self-collision, or hardware control.
+- The collision guard covers the two arm centerlines with padding against a simplified obstacle and table. It is not a certified safety system, and does not model the held object's swept geometry.
+- Monocular palm-scale depth is a heuristic affected by pose, hand size and camera framing.
+- The deterministic sorting demo uses scripted waypoints; it does not visually detect objects.
+- Next steps: add object detection for real-world target selection, motion planning around obstacles, recorded-session replay, better calibration and a benchmark comparing raw vs filtered tracking across real trials. Move inference off the UI thread and add a physics simulator/URDF robot model as needed.
+
+## Source layout
+
+- `src/robot.js`: FK, IK, workspace limits, collision checks, gripper and sorting state.
+- `src/vision.js`: model loading, landmark interpretation, gesture thresholds and drawing.
+- `src/render.js`: isometric projection, object and arm rendering.
+- `src/useRobot.js`: simulation clock, input modes, camera lifecycle and session export.
+- `src/Telemetry.jsx`: endpoint/joint visualizations.
+- `src/main.jsx`: React application.
+- `tests/`: regression tests.
