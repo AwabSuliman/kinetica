@@ -18,6 +18,12 @@ Open http://localhost:4173. Click **Run sorting demo** to watch three parts move
 
 ## Controls
 
+The interactive 3D workbench uses WebGL for shaded procedural meshes and a movable orthographic camera. No rendering packages are required. A 2D fallback is available if WebGL is absent.
+
+- **Viewport:** choose Target, Orbit or Pan in the toolbar. Drag to manipulate the active tool; scroll to zoom, Shift-drag to pan, or right-drag to orbit. Choose Isometric, Top or Front to change the camera, and Fit to reset it.
+- **Inspector:** collapse the sidebar for an expanded viewport. Switch between Control and Diagnostics; expand Motion telemetry to view recent endpoint error.
+- **Hand tracking overlay:** expand or minimize it and drag its header to reposition. Selecting Webcam automatically opens it.
+
 - **Manual:** adjust the height slider, then drag the target crosshair on the workspace to set lateral and forward position. Press Space or the gripper button to grasp a nearby part. Lower the endpoint over the drop zone and release.
 - **Webcam:** show one hand; the hand's middle-finger base controls lateral/vertical motion. Apparent palm size is a relative depth proxy, not physical depth. Click Calibrate hand depth while holding a comfortable neutral position. Pinch your thumb and index finger to close the gripper; release to open it. Tracking loss freezes motion and retains the currently grasped part.
 - **Demo:** execute a scripted three-part pick-and-place sequence.
@@ -37,7 +43,7 @@ Manual input / demo waypoints → Cartesian target (x, y, z)
                                       ↓
              forward kinematics → gripper / part state
                                       ↓
-                   canvas workspace + React telemetry
+                   WebGL workspace + React telemetry
 ```
 
 ### Kinematic model
