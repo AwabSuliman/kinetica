@@ -1,0 +1,20 @@
+import React,{useState} from 'react';
+const fmt=n=>n.toFixed(2);
+const angles=[['J1','Base yaw','yaw'],['J2','Shoulder','shoulder'],['J3','Elbow','elbow']];
+export function Inspector({robot:r}){
+ const {state,mode,hold}=r,[tab,setTab]=useState('control');
+ return <aside className="inspector">
+  <div className="inspector-tabs"><button className={tab==='control'?'current':''} onClick={()=>setTab('control')}>Control</button><button className={tab==='diagnostics'?'current':''} onClick={()=>setTab('diagnostics')}>Diagnostics</button></div>
+  {tab==='control'?<>
+   <section className="inspector-section"><h2>Input source</h2><div className="mode-switch">{[['manual','Manual'],['camera','Webcam'],['demo','Demo']].map(([key,label])=><button key={key} className={mode===key?'selected':''} onClick={key==='manual'?r.manual:key==='camera'?r.startCamera:r.demo}>{label}</button>)}</div><p className="field-help">{mode==='camera'?'Move your hand to steer. Pinch to grasp.':mode==='demo'?'Executing pick-and-place waypoints.':'Select Target and drag in the viewport.'}</p></section>
+   <section className="inspector-section"><h2>Target pose <span>m</span></h2><div className="position-table">{['x','y','z'].map((axis,i)=><div key={axis}><span className={'axis axis-'+axis}>{axis.toUpperCase()}</span><span>{['Lateral','Vertical','Depth'][i]}</span><b>{fmt(state.target[axis])}</b></div>)}</div><div className="field-title"><label htmlFor="height">Height</label><span>{fmt(mode==='manual'?r.height:state.target.y)} m</span></div><input id="height" type="range" min=".18" max="2.10" step=".01" value={mode==='manual'?r.height:state.target.y} disabled={mode!=='manual'||hold} onChange={e=>r.changeHeight(Number(e.target.value))}/><div className="range-labels"><span>0.18</span><span>2.10</span></div></section>
+   <section className="inspector-section"><h2>End effector</h2><div className="kv"><span>Gripper</span><strong className={state.grip?'accent':''}>{state.grip?'Closed':'Open'}</strong></div><button className="grip-button" disabled={mode!=='manual'||hold} onClick={r.toggleGrip}>{state.grip?'Open gripper':'Close gripper'} <kbd>Space</kbd></button><div className="kv payload"><span>Payload</span><strong>{state.held?'Part '+state.held:'None'}</strong></div></section>
+   <section className="inspector-section"><h2>Joint positions <span>deg</span></h2>{angles.map(([id,label,key])=><div className="joint-row" key={id}><div><span className="joint-id">{id}</span><span>{label}</span><b>{(state.q[key]*180/Math.PI).toFixed(1)}°</b></div><div className="joint-meter"><i style={{width:Math.min(100,Math.abs(state.q[key])/Math.PI*100)+'%'}}/></div></div>)}</section>
+  </>:<>
+   <section className="inspector-section"><h2>Endpoint position <span>m</span></h2><div className="position-table">{['x','y','z'].map(axis=><div key={axis}><span className={'axis axis-'+axis}>{axis.toUpperCase()}</span><span>Actual</span><b>{fmt(state.tip[axis])}</b></div>)}</div><div className="kv"><span>Tracking error</span><strong>{(state.error*100).toFixed(2)} cm</strong></div></section>
+   <section className="inspector-section"><h2>Safety controller</h2><div className="kv"><span>State</span><strong className={state.blocked?'warning':'accent'}>{state.blocked?'Blocked':'Clear'}</strong></div><div className="kv"><span>Interventions</span><strong>{state.rejections}</strong></div><div className="kv"><span>Reach limit</span><strong>{state.projected?'Active':'Inactive'}</strong></div>{state.blocked&&<p className="warning">{state.blocked}</p>}</section>
+   <section className="inspector-section"><h2>Session</h2><div className="kv"><span>Sorted</span><strong>{state.placed} / 3</strong></div><div className="kv"><span>Grasp misses</span><strong>{state.failures}</strong></div><div className="kv"><span>Elapsed</span><strong>{state.elapsed.toFixed(1)} s</strong></div><button className="grip-button" onClick={r.exportRun}>Export telemetry</button></section>
+  </>}
+  <div className="inspector-foot"><span className="indicator on"/> Local kinematic simulation</div>
+ </aside>;
+}
