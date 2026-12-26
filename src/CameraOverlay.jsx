@@ -1,7 +1,8 @@
-import React,{useRef,useState} from 'react';
+import React,{useRef,useState,useEffect} from 'react';
 export function CameraOverlay({robot:r}){
- const [position,setPosition]=useState(null),[collapsed,setCollapsed]=useState(false),drag=useRef(null),panel=useRef(null);
+ const [position,setPosition]=useState(null),[collapsed,setCollapsed]=useState(true),drag=useRef(null),panel=useRef(null);
  const {visionStatus:status,tracking}=r;
+ useEffect(()=>{if(status==='loading'||status==='ready'||status==='error')setCollapsed(false);},[status]);
  const start=e=>{
   if(e.target.closest('button'))return;
   const box=panel.current.getBoundingClientRect(),parent=panel.current.parentElement.getBoundingClientRect();

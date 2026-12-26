@@ -38,6 +38,7 @@ function makeScene(sim){
  g.box([0,-.09,.75],[4.75,.12,3.6],C.floor);
  for(let i=-9;i<=9;i++){const x=i*.25;g.line([x,-.026,-1],[x,-.026,2.5],i%4===0?C.major:C.grid);}
  for(let i=-4;i<=10;i++){const z=i*.25;g.line([-2.25,-.026,z],[2.25,-.026,z],i%4===0?C.major:C.grid);}
+ const shadowStart=g.triangles.length;
  g.cylinder([0,-.022,0],[0,-.018,0],.40,.40,C.shadow,0);
  g.cylinder([0,-.015,0],[0,.065,0],.32,.32,C.dark,.35);
  g.cylinder([0,.065,0],[0,.13,0],.27,.24,C.metal,.65);
@@ -78,7 +79,7 @@ function makeScene(sim){
  }
  // The keep-out cylinder is an opaque simulated obstacle with contrasting rims.
  const o=OBSTACLE;g.cylinder([o.x,-.02,o.z],[o.x,.018,o.z],o.r+.035,o.r+.035,C.dark,.25);
- g.cylinder([o.x,.018,o.z],[o.x,o.h,o.z],o.r,o.r,C.gold,.15);
+ g.cylinder([o.x,.018,o.z],[o.x,o.h-.065,o.z],o.r,o.r,C.gold,.15);
  g.cylinder([o.x,o.h-.065,o.z],[o.x,o.h,o.z],o.r+.006,o.r+.006,C.red,.1);
  g.ring([o.x,-.012,o.z],o.r+.095,C.red);
  const bin=BIN;g.cylinder([bin.x,-.023,bin.z],[bin.x,.012,bin.z],bin.r,bin.r,C.tray,.1);
@@ -86,6 +87,14 @@ function makeScene(sim){
  for(const block of sim.blocks){
    const p=xyz(block);g.box(p,[.16,.16,.16],color(block.color),.13);
    g.box(offset(p,[0,.083,0]),[.095,.005,.095],C.bright,.05);
+ }
+ // Project the lit meshes onto the worktable. The depth test avoids stacked
+ // darkening where multiple projected triangles overlap.
+ const shadowEnd=g.triangles.length;
+ const shadowRGB=color('#aab2ba');
+ for(let i=shadowStart;i<shadowEnd;i+=10){
+   const x=g.triangles[i],y=g.triangles[i+1],z=g.triangles[i+2];
+   g.vertex(g.triangles,[Math.max(-2.365,Math.min(2.365,x+y*.42)),-.024,Math.max(-1.045,Math.min(2.545,z-y*.37))],[0,1,0],shadowRGB,-1);
  }
  for(let i=1;i<sim.path.length;i++)g.line(xyz(sim.path[i-1]),xyz(sim.path[i]),C.teal);
  const t=xyz(sim.target),ground=[t[0],.013,t[2]];

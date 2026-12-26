@@ -5,7 +5,7 @@ export const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
 export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export const norm=a=>mul(a,1/(Math.hypot(...a)||1));
 export const xyz=p=>[p.x,p.y,p.z];
-export function defaultCamera(){return {yaw:.68,pitch:.42,scale:4.1,center:[0,.72,.8]};}
+export function defaultCamera(){return {yaw:.68,pitch:.42,scale:3.8,center:[0,.72,.8]};}
 export function cameraBasis(camera,aspect=1){
   const {yaw,pitch,scale,center}=camera;
   const back=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)];
