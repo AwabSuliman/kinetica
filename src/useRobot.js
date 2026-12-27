@@ -5,7 +5,7 @@ import {defaultCamera,unprojectAtHeight,orbit,pan,zoom} from './camera.js';
 import {createWorkspaceRenderer} from './webgl.js';
 import {openVision,interpret,drawLandmarks} from './vision.js';
 const emptyTracking={present:false,ms:0,fps:0,ratio:0};
-const snapshot=s=>({tip:{...s.tip},target:{...s.target},q:{...s.q},error:dist(s.tip,s.target),blocked:s.blocked,grip:s.grip,held:s.held,placed:s.blocks.filter(b=>b.placed).length,elapsed:s.elapsed,rejections:s.rejections,failures:s.gripFailures,demo:!!s.demo,projected:s.projected,samples:s.samples.slice(-80)});
+const snapshot=s=>({tip:{...s.tip},target:{...s.target},q:{...s.q},error:dist(s.tip,s.target),blocked:s.blocked,detouring:s.route.length>0,grip:s.grip,held:s.held,placed:s.blocks.filter(b=>b.placed).length,elapsed:s.elapsed,rejections:s.rejections,failures:s.gripFailures,demo:!!s.demo,projected:s.projected,samples:s.samples.slice(-80)});
 export function useRobot(){
  const sim=useRef(null);if(!sim.current)sim.current=new Simulator();const s=sim.current;
  const canvas=useRef(null),video=useRef(null),overlay=useRef(null),vision=useRef(null),epoch=useRef(0),modeRef=useRef('manual'),paused=useRef(false),hand=useRef({baseline:.17,closed:false,point:null}),lastSeen=useRef(0);

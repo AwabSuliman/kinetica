@@ -5,6 +5,11 @@ export const BIN = {x:-.70,z:1.43,r:.31};
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi,n));
 export const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const mix = (a,b,t) => a+(b-a)*t;
+const JOINTS = ['yaw','shoulder','elbow'];
+const MAX_JOINT_SPEED = 2.5;
+const JOINT_SAMPLE_STEP = .025;
+const jointDistance = (a,b) => Math.max(...JOINTS.map(k=>Math.abs(b[k]-a[k])));
+const interpolateJoints = (a,b,t) => Object.fromEntries(JOINTS.map(k=>[k,mix(a[k],b[k],t)]));
 export function initialBlocks() {
   return [{id:'A',x:.55,y:.18,z:1.28,color:'#ffb45b',placed:false},{id:'B',x:.98,y:.18,z:.91,color:'#62cfea',placed:false},{id:'C',x:.25,y:.18,z:1.7,color:'#b5a1ff',placed:false}];
 }
@@ -43,12 +48,46 @@ export function collision(q, obstacle=OBSTACLE) {
   }
   return null;
 }
+// Use the same synchronized joint interpolation for planning and execution.
+export function jointPathClear(start,goal) {
+  const count=Math.max(1,Math.ceil(jointDistance(start,goal)/JOINT_SAMPLE_STEP));
+  for(let i=0;i<=count;i++)if(collision(interpolateJoints(start,goal,i/count)))return false;
+  return true;
+}
+
+// Bounded deterministic search over elevated transit poses. This is a
+// one-waypoint planner, not a complete configuration-space search.
+export function planJointRoute(start,goal) {
+  if(collision(start)||collision(goal))return null;
+  if(jointPathClear(start,goal))return [goal];
+  const from=forward(start)[2],to=forward(goal)[2];
+  const candidates=[];
+  const add=p=>{
+    const {q,projected}=inverse(p);
+    if(!projected&&!collision(q))candidates.push(q);
+  };
+  for(const y of [1.2,1.5,1.8]) {
+    add({...from,y});add({...to,y});
+    for(const x of [-1.4,-.7,0,.7,1.4])
+      for(const z of [.6,1.1,1.6])add({x,y,z});
+  }
+  candidates.sort((a,b)=>(jointDistance(start,a)+jointDistance(a,goal))-(jointDistance(start,b)+jointDistance(b,goal)));
+  for(const via of candidates)
+    if(jointPathClear(start,via)&&jointPathClear(via,goal))return [via,goal];
+  return null;
+}
+
 export class Simulator {
   constructor(){this.reset();}
   reset(){
-    this.q=inverse(HOME).q;this.target={...HOME};this.tip=forward(this.q)[2];this.blocks=initialBlocks();this.grip=false;this.held=null;this.blocked=null;this.projected=false;this.path=[];this.samples=[];this.elapsed=0;this.moves=0;this.lastSample=0;this.rejections=0;this.previousBlock=null;this.gripFailures=0;this.demo=null;this.demoStep=0;
+    this.q=inverse(HOME).q;this.target={...HOME};this.tip=forward(this.q)[2];this.blocks=initialBlocks();this.grip=false;this.held=null;this.blocked=null;this.projected=false;this.path=[];this.samples=[];this.elapsed=0;this.moves=0;this.lastSample=0;this.rejections=0;this.previousBlock=null;this.gripFailures=0;this.demo=null;this.demoStep=0;this.route=[];this.planAttempted=false;this.lastPlanAttempt=-Infinity;
   }
-  setTarget(p){if([p.x,p.y,p.z].every(Number.isFinite))this.target=limitTarget(p);}
+  setTarget(p){
+    if(!p||![p.x,p.y,p.z].every(Number.isFinite))return;
+    const target=limitTarget(p);
+    if(dist(target,this.target)<1e-9)return;
+    this.target=target;this.route=[];this.planAttempted=false;
+  }
   setGrip(closed) {
     if(this.grip===closed)return;
     this.grip=closed;
@@ -72,18 +111,31 @@ export class Simulator {
   }
   stopDemo(){this.demo=null;}
   tick(dt){
+    if(!Number.isFinite(dt)||dt<=0)return;
     dt=clamp(dt,0,.08);this.elapsed+=dt;
     const {q:desired,projected}=inverse(this.target);this.projected=projected;
-    // Joint velocity limit, then collision-check every interpolated substep.
-    const keys=['yaw','shoulder','elbow'];
-    const delta=Object.fromEntries(keys.map(k=>[k,clamp(desired[k]-this.q[k],-2.5*dt,2.5*dt)]));
-    const n=Math.max(1,Math.ceil(Math.max(...Object.values(delta).map(Math.abs))/.025));
+    // Keep the velocity-limited trajectory on the straight joint-space
+    // segment that the planner checked, and still guard every actual substep.
+    const goal=this.route[0]||desired;
+    const travel=jointDistance(this.q,goal);
+    const fraction=travel?Math.min(1,MAX_JOINT_SPEED*dt/travel):1;
+    const start=this.q, count=Math.max(1,Math.ceil(travel*fraction/JOINT_SAMPLE_STEP));
     this.blocked=null;
-    for(let i=0;i<n;i++){
-      const next=Object.fromEntries(keys.map(k=>[k,this.q[k]+delta[k]/n]));
+    for(let i=1;i<=count;i++){
+      const next=interpolateJoints(start,goal,fraction*i/count);
       const reason=collision(next);
       if(reason){this.blocked=reason;break;}
       this.q=next;
+    }
+    if(!this.blocked&&this.route.length&&fraction===1)this.route.shift();
+    if(this.blocked){
+      if(this.route.length){this.route=[];this.planAttempted=false;}
+      // Cache failed searches for an unchanged target and throttle replans as
+      // webcam/manual updates may arrive many times per second.
+      if(!this.planAttempted&&this.elapsed-this.lastPlanAttempt>=.25){
+        this.planAttempted=true;this.lastPlanAttempt=this.elapsed;
+        this.route=planJointRoute(this.q,desired)||[];
+      }
     }
     if(this.blocked&&!this.previousBlock)this.rejections++;
     this.previousBlock=this.blocked;

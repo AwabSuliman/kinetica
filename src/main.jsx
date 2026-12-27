@@ -11,7 +11,7 @@ function App(){
  const [inspector,setInspector]=useState(true),[trace,setTrace]=useState(false),[view,setView]=useState('isometric');
  const changeView=v=>{setView(v);r.setView(v);};
  const elapsed=state.elapsed.toFixed(1);
- const status=hold?'Paused':state.blocked?'Motion blocked':state.projected?'Reach limit':'Ready';
+ const status=hold?'Paused':state.blocked?'Motion blocked':state.detouring?'Detouring':state.projected?'Reach limit':'Ready';
  return <div className="workbench">
   <header className="appbar">
    <div className="brand"><span className="brand-mark"><i/><i/><i/></span><strong>kinetica</strong><span className="brand-divider"/><span className="workspace-name">Robot workspace</span></div>

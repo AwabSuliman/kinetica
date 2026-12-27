@@ -39,7 +39,7 @@ Manual input / demo waypoints → Cartesian target (x, y, z)
                                       ↓
              workspace clamp → analytic inverse kinematics
                                       ↓
-          joint velocity limit → interpolated collision test
+          joint velocity limit → collision guard / transit planner
                                       ↓
              forward kinematics → gripper / part state
                                       ↓
@@ -52,7 +52,7 @@ Three revolute joints: base yaw, shoulder pitch and elbow pitch. Link lengths ar
 
 For Cartesian target (x,y,z), let r = hypot(x,z), h = y - shoulder height. Project (r,h) into the reachable annulus. Use the cosine law to solve the elbow angle and atan2 to solve yaw and shoulder. Forward kinematics reconstruct the endpoint; the resulting Euclidean error is displayed live.
 
-The controller limits individual joint-velocity steps to 2.5 rad/s. Each proposed motion is subdivided and sampled against a padded cylindrical keep-out volume and table clearance. It rejects unsafe simulated poses rather than planning around obstacles.
+The controller synchronizes joint velocities along a joint-space segment with a maximum joint speed of 2.5 rad/s. Each proposed motion is subdivided and sampled against a padded cylindrical keep-out volume and table clearance. If a direct motion is blocked, the planner tries a bounded, deterministic set of elevated transit poses and checks both segments before executing a detour. The runtime collision guard remains active on every step. New targets cancel obsolete routes; unsuccessful searches are cached until the target changes and replanning is throttled during continuous control. The diagnostics inspector indicates an active detour.
 
 ### Computer vision
 
@@ -60,17 +60,18 @@ Uses Google's pretrained MediaPipe Hand Landmarker, not a custom-trained model. 
 
 ### Evaluation
 
-`npm test` runs deterministic forward/inverse kinematics checks, unreachable-target cases, collision rejection, sorting task completion, and gesture stability checks.
+`npm test` runs deterministic forward/inverse kinematics checks, unreachable-target cases, collision rejection, obstacle detours at multiple tick rates, route cancellation, sorting task completion, and gesture stability checks.
 
-`npm run benchmark` reports simulated task completion, endpoint error, rejected motions, and IK round-trip accuracy. These are simulation results, not real robot or live camera performance.
+`npm run benchmark` reports simulated task completion, endpoint error, rejected motions, detour completion and sampled clearance, and IK round-trip accuracy. These are simulation results, not real robot or live camera performance.
 
 ## Limitations and next steps
 
 - Kinematic visualization only: no rigid-body dynamics, torque, friction, self-collision, or hardware control.
+- The one-waypoint transit planner is heuristic, not a complete motion planner; it can fail even when another path exists.
 - The collision guard covers the two arm centerlines with padding against a simplified obstacle and table. It is not a certified safety system, and does not model the held object's swept geometry.
 - Monocular palm-scale depth is a heuristic affected by pose, hand size and camera framing.
 - The deterministic sorting demo uses scripted waypoints; it does not visually detect objects.
-- Next steps: add object detection for real-world target selection, motion planning around obstacles, recorded-session replay, better calibration and a benchmark comparing raw vs filtered tracking across real trials. Move inference off the UI thread and add a physics simulator/URDF robot model as needed.
+- Next steps: add object detection for real-world target selection, multi-waypoint motion planning, recorded-session replay, better calibration and a benchmark comparing raw vs filtered tracking across real trials. Move inference off the UI thread and add a physics simulator/URDF robot model as needed.
 
 ## Source layout
 
