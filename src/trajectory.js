@@ -44,3 +44,12 @@ export function parseTrajectory(json){
  });
 }
 // Find the last frame at or before the playhead. Discrete events take effect at frame boundaries.
+export function sampleTrajectory(frames,time){
+ if(!frames.length)return null;
+ const t=Math.max(0,Math.min(time,frames.at(-1).t));
+ let lo=0,hi=frames.length-1;
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(frames[mid].t<=t)lo=mid;else hi=mid-1;}
+ const a=frames[lo],b=frames[Math.min(lo+1,frames.length-1)],u=b.t===a.t?0:(t-a.t)/(b.t-a.t);
+ return {...a,t,q:blend(a.q,b.q,joints,u),target:blend(a.target,b.target,axes,u),
+  blocks:a.blocks.map((p,i)=>p.placed!==b.blocks[i].placed?copy(p):{...p,...blend(p,b.blocks[i],axes,u)})};
+}
