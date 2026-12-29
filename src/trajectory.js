@@ -60,3 +60,9 @@ export function trajectoryView(frames,time){
  const tip=forward(f.q)[2],path=frames.slice(Math.max(0,lo-89),lo+1).map(p=>forward(p.q)[2]);
  return {...f,tip,path,elapsed:f.t,projected:false,route:[]};
 }
+export class ReplayClock{
+ constructor(){this.time=0;this.speed=1;this.playing=false;}
+ seek(time,duration){this.time=Math.max(0,Math.min(duration,Number.isFinite(time)?time:0));}
+ advance(dt,duration){if(!this.playing||!Number.isFinite(dt)||dt<=0)return;this.seek(this.time+dt*this.speed,duration);if(this.time>=duration)this.playing=false;}
+ play(duration){if(this.time>=duration)this.time=0;this.playing=duration>0;}
+}
