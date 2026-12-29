@@ -4,9 +4,13 @@ import {projection,render as renderFallback} from './render.js';
 import {defaultCamera,unprojectAtHeight,orbit,pan,zoom} from './camera.js';
 import {createWorkspaceRenderer} from './webgl.js';
 import {openVision,interpret,drawLandmarks} from './vision.js';
+import {TrajectoryRecorder,ReplayClock,parseTrajectory,encodeTrajectory,trajectoryView} from './trajectory.js';
 const emptyTracking={present:false,ms:0,fps:0,ratio:0};
 const snapshot=s=>({tip:{...s.tip},target:{...s.target},q:{...s.q},error:dist(s.tip,s.target),blocked:s.blocked,detouring:s.route.length>0,grip:s.grip,held:s.held,placed:s.blocks.filter(b=>b.placed).length,elapsed:s.elapsed,rejections:s.rejections,failures:s.gripFailures,demo:!!s.demo,projected:s.projected,samples:s.samples.slice(-80)});
 export function useRobot(){
+ const recorder=useRef(null),replay=useRef(null);
+ if(!recorder.current)recorder.current=new TrajectoryRecorder();
+ const [trajectory,setTrajectory]=useState({recording:false,frames:0,duration:0,replaying:false,playing:false,time:0,speed:1,error:''});
  const sim=useRef(null);if(!sim.current)sim.current=new Simulator();const s=sim.current;
  const canvas=useRef(null),video=useRef(null),overlay=useRef(null),vision=useRef(null),epoch=useRef(0),modeRef=useRef('manual'),paused=useRef(false),hand=useRef({baseline:.17,closed:false,point:null}),lastSeen=useRef(0);
  const camera=useRef(defaultCamera()),renderer=useRef(null),drag=useRef(null),toolRef=useRef('target');
@@ -15,9 +19,10 @@ export function useRobot(){
  const [mode,setMode]=useState('manual'),[state,update]=useState(()=>snapshot(s)),[visionStatus,setVisionStatus]=useState('off'),[visionError,setVisionError]=useState(''),[tracking,setTracking]=useState(emptyTracking),[hold,setHold]=useState(false),[height,setHeight]=useState(HOME.y);
  const selectMode=m=>{modeRef.current=m;setMode(m);};
  const stopCamera=()=>{epoch.current++;vision.current?.close();vision.current=null;setVisionStatus('off');setTracking(emptyTracking);if(overlay.current)drawLandmarks(overlay.current,null);};
- const manual=()=>{stopCamera();s.stopDemo();setHeight(s.target.y);selectMode('manual');};
- const demo=()=>{stopCamera();paused.current=false;setHold(false);s.startDemo();selectMode('demo');};
+ const manual=()=>{if(replay.current)exitReplay();stopCamera();s.stopDemo();setHeight(s.target.y);selectMode('manual');};
+ const demo=()=>{if(replay.current)exitReplay();stopCamera();paused.current=false;setHold(false);s.startDemo();if(recorder.current.recording){recorder.current.startTime=-(recorder.current.frames.at(-1)?.t||0);recorder.current.capture(s,true);}selectMode('demo');};
  async function startCamera(){
+  if(replay.current)exitReplay();
   if(vision.current||modeRef.current==='camera')return;
   s.stopDemo();selectMode('camera');setVisionError('');setVisionStatus('loading');const token=++epoch.current;
   try{const instance=await openVision(video.current);if(token!==epoch.current){instance.close();return;}vision.current=instance;hand.current={baseline:.17,closed:s.grip,point:null};lastSeen.current=0;setVisionStatus('ready');}
@@ -42,10 +47,23 @@ export function useRobot(){
      drawLandmarks(overlay.current,lm);
     }catch(e){v.close();vision.current=null;setVisionStatus('error');setVisionError(String(e));selectMode('manual');}
    }
-   if(!paused.current&&!(modeRef.current==='camera'&&(!lastSeen.current||now-lastSeen.current>250)))s.tick(dt);
+   if(replay.current){
+    const session=replay.current;
+    session.clock.advance(dt,session.frames.at(-1).t);
+   }else if(!paused.current&&!(modeRef.current==='camera'&&(!lastSeen.current||now-lastSeen.current>250))){
+    s.tick(dt);recorder.current.capture(s);
+   }
    if(modeRef.current==='demo'&&!s.demo){selectMode('manual');setHeight(s.target.y);}
-   if(renderer.current)renderer.current.render(s,camera.current);else if(!renderFailed)renderFallback(canvas.current,s);
-   if(refresh){lastUI=now;update(snapshot(s));}
+   const session=replay.current;
+   const display=session?trajectoryView(session.frames,session.clock.time):s;
+   if(renderer.current)renderer.current.render(display,camera.current);else if(!renderFailed)renderFallback(canvas.current,display);
+   if(refresh){
+    lastUI=now;
+    update(snapshot(session?{...display,samples:[],rejections:0,gripFailures:0,demo:null}:s));
+    const rec=recorder.current;
+    setTrajectory(prev=>({...prev,recording:rec.recording,frames:rec.frames.length,duration:rec.frames.at(-1)?.t||0,
+     replaying:!!session,playing:session?.clock.playing||false,time:session?.clock.time||0,speed:session?.clock.speed||1}));
+   }
    raf=requestAnimationFrame(loop);
   };raf=requestAnimationFrame(loop);
   return()=>{cancelAnimationFrame(raf);surface.removeEventListener('wheel',wheel);renderer.current?.dispose();renderer.current=null;epoch.current++;vision.current?.close();};
@@ -73,7 +91,35 @@ export function useRobot(){
  const resetView=()=>{camera.current=defaultCamera();};
  const setView=kind=>{camera.current=defaultCamera();if(kind==='top')camera.current.pitch=1.4;if(kind==='front'){camera.current.yaw=0;camera.current.pitch=.16;}};
 
- const reset=()=>{manual();s.reset();setHeight(HOME.y);paused.current=false;setHold(false);};
+ const exitReplay=()=>{replay.current=null;paused.current=false;setHold(false);selectMode('manual');setHeight(s.target.y);};
+ const reset=()=>{if(replay.current)exitReplay();if(recorder.current.recording)recorder.current.stop(s);manual();s.reset();setHeight(HOME.y);paused.current=false;setHold(false);};
  const exportRun=()=>{const blob=new Blob([JSON.stringify({schema:1,units:'simulation meters / radians / seconds',samples:s.samples,summary:{placed:s.blocks.filter(b=>b.placed).length,rejections:s.rejections,gripFailures:s.gripFailures}},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='kinetica-session.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- return {canvas,video,overlay,mode,state,visionStatus,visionError,tracking,hold,height,manual,demo,startCamera,tool,setTool,renderMode,pointerDown,pointerMove,pointerUp,resetView,setView,zoomIn(){zoom(camera.current,-180);},zoomOut(){zoom(camera.current,180);},reset,exportRun,togglePause(){paused.current=!paused.current;setHold(paused.current);},changeHeight(y){setHeight(y);s.setTarget({...s.target,y});},toggleGrip(){if(!paused.current)s.setGrip(!s.grip);},calibrate(){lastSeen.current=0;hand.current.point=null;}};
+ const toggleRecording=()=>{
+  if(replay.current)return;
+  if(recorder.current.recording)recorder.current.stop(s);else recorder.current.start(s);
+  setTrajectory(prev=>({...prev,error:''}));
+ };
+ const startReplay=frames=>{
+  if(!frames.length)return;
+  if(recorder.current.recording)recorder.current.stop(s);
+  stopCamera();s.stopDemo();paused.current=true;setHold(false);
+  replay.current={frames,clock:new ReplayClock()};selectMode('replay');
+  setTrajectory(prev=>({...prev,error:''}));
+ };
+ const importTrajectory=async file=>{
+  try{const frames=parseTrajectory(await file.text());startReplay(frames);}
+  catch(error){setTrajectory(prev=>({...prev,error:error.message||'Unable to read trajectory'}));}
+ };
+ const exportTrajectory=()=>{
+  const frames=replay.current?.frames||recorder.current.frames;if(!frames.length)return;
+  const url=URL.createObjectURL(new Blob([encodeTrajectory(frames)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='kinetica-trajectory.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
+ const toggleReplay=()=>{
+  const session=replay.current;if(!session)return;
+  if(session.clock.playing)session.clock.playing=false;else session.clock.play(session.frames.at(-1).t);
+ };
+ const seekReplay=t=>{const session=replay.current;if(session)session.clock.seek(t,session.frames.at(-1).t);};
+ const speedReplay=speed=>{if(replay.current&&[.25,.5,1,2,4].includes(speed))replay.current.clock.speed=speed;};
+ return {trajectory,toggleRecording,startReplay:()=>startReplay(recorder.current.frames),importTrajectory,exportTrajectory,exitReplay,toggleReplay,seekReplay,speedReplay,canvas,video,overlay,mode,state,visionStatus,visionError,tracking,hold,height,manual,demo,startCamera,tool,setTool,renderMode,pointerDown,pointerMove,pointerUp,resetView,setView,zoomIn(){zoom(camera.current,-180);},zoomOut(){zoom(camera.current,180);},reset,exportRun,togglePause(){if(replay.current){toggleReplay();return;}paused.current=!paused.current;setHold(paused.current);},changeHeight(y){setHeight(y);s.setTarget({...s.target,y});},toggleGrip(){if(!paused.current)s.setGrip(!s.grip);},calibrate(){lastSeen.current=0;hand.current.point=null;}};
 }
