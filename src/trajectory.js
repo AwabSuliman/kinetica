@@ -28,3 +28,19 @@ export class TrajectoryRecorder{
 export function encodeTrajectory(frames){
  return JSON.stringify({format:'kinetica-trajectory',version:TRAJECTORY_VERSION,units:'meters-radians-seconds',frames},null,2);
 }
+export function parseTrajectory(json){
+ const data=JSON.parse(json);
+ if(data?.format!=='kinetica-trajectory'||data.version!==TRAJECTORY_VERSION||data.units!=='meters-radians-seconds')throw new Error('Unsupported trajectory format');
+ if(!Array.isArray(data.frames)||!data.frames.length||data.frames.length>MAX_FRAMES)throw new Error('Invalid frame count');
+ let previous=-1;
+ return data.frames.map((f,i)=>{
+  if(!Number.isFinite(f.t)||f.t<0||(i===0&&f.t!==0)||f.t<=previous||!finite(f.q,joints)||!finite(f.target,axes)||typeof f.grip!=='boolean'||!Array.isArray(f.blocks)||f.blocks.length!==3)throw new Error('Invalid trajectory frame '+i);
+  if(!f.blocks.every((b,j)=>finite(b,axes)&&b.id===initialBlocks()[j].id&&typeof b.placed==='boolean'))throw new Error('Invalid parts in frame '+i);
+  if(f.held!==null&&!f.blocks.some(b=>b.id===f.held))throw new Error('Invalid payload in frame '+i);
+  previous=f.t;
+  return {t:f.t,q:blend(f.q,f.q,joints,0),target:blend(f.target,f.target,axes,0),grip:f.grip,held:f.held,blocked:typeof f.blocked==='string'?f.blocked:null,
+   route:Array.isArray(f.route)&&f.route.length<=2&&f.route.every(q=>finite(q,joints))?f.route.map(q=>blend(q,q,joints,0)):[],
+   blocks:f.blocks.map(b=>({...initialBlocks().find(p=>p.id===b.id),...Object.fromEntries(axes.map(k=>[k,b[k]])),placed:b.placed}))};
+ });
+}
+// Find the last frame at or before the playhead. Discrete events take effect at frame boundaries.
