@@ -18,3 +18,10 @@ test('recording retains gripper changes between periodic samples',()=>{
  s.tick(.01);s.setGrip(true);r.capture(s);
  assert.equal(r.frames.at(-1).grip,true);
 });
+test('replay interpolates joints and keeps discrete events at boundaries',()=>{
+ const s=new Simulator(),r=new TrajectoryRecorder();r.start(s);
+ s.tick(.05);s.q={...s.q,yaw:s.q.yaw+.4};s.setGrip(true);r.stop(s);
+ const mid=sampleTrajectory(r.frames,.025);
+ assert.ok(Math.abs(mid.q.yaw-r.frames[0].q.yaw-.2)<1e-9);
+ assert.equal(mid.grip,false);assert.equal(sampleTrajectory(r.frames,.05).grip,true);
+});
