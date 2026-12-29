@@ -31,3 +31,9 @@ test('invalid files are rejected',()=>{
  assert.throws(()=>parseTrajectory(JSON.stringify(data)));
  assert.throws(()=>parseTrajectory('{}'));
 });
+test('replay clock seeks, scales speed and stops at the end',()=>{
+ const c=new ReplayClock();c.speed=2;c.play(3);c.advance(.5,3);
+ assert.equal(c.time,1);c.seek(2.9,3);c.advance(.1,3);
+ assert.equal(c.time,3);assert.equal(c.playing,false);c.play(3);assert.equal(c.time,0);
+ c.seek(-1,3);assert.equal(c.time,0);
+});
