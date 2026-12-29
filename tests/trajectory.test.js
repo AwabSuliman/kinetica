@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Simulator,HOME,dist} from '../src/robot.js';
+import {TrajectoryRecorder,ReplayClock,encodeTrajectory,parseTrajectory,sampleTrajectory,trajectoryView} from '../src/trajectory.js';
+
+test('recording captures initial and final poses and round trips',()=>{
+ const s=new Simulator(),r=new TrajectoryRecorder();r.start(s);
+ s.setTarget({x:.7,y:1.2,z:1.3});
+ for(let i=0;i<120;i++){s.tick(1/60);r.capture(s);}
+ const frames=r.stop(s),decoded=parseTrajectory(encodeTrajectory(frames));
+ assert.equal(decoded[0].t,0);assert.ok(decoded.length>10);
+ assert.ok(Math.abs(decoded.at(-1).t-2)<1e-9);
+ assert.deepEqual(decoded.at(-1).q,s.q);
+ assert.ok(dist(trajectoryView(decoded,decoded.at(-1).t).tip,s.tip)<1e-9);
+});
