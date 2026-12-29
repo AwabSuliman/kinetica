@@ -13,3 +13,8 @@ test('recording captures initial and final poses and round trips',()=>{
  assert.deepEqual(decoded.at(-1).q,s.q);
  assert.ok(dist(trajectoryView(decoded,decoded.at(-1).t).tip,s.tip)<1e-9);
 });
+test('recording retains gripper changes between periodic samples',()=>{
+ const s=new Simulator(),r=new TrajectoryRecorder();r.start(s);
+ s.tick(.01);s.setGrip(true);r.capture(s);
+ assert.equal(r.frames.at(-1).grip,true);
+});
