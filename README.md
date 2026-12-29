@@ -30,6 +30,14 @@ The interactive 3D workbench uses WebGL for shaded procedural meshes and a movab
 - **Pause:** freeze movement. Escape pauses; use Resume to continue.
 - **Export session:** download timestamped JSON telemetry for analysis.
 
+## Trajectory recording and replay
+
+Select **Record** in the trajectory panel, then move the arm or run the sorting demo. Select **Stop recording** and **Replay** to inspect the motion. Use the timeline to seek and the speed selector to change playback speed. **Save** exports the trajectory as JSON, and **Load** opens a saved trajectory. **Exit replay** returns to the live workspace.
+
+Recordings include joint positions, targets, gripper and payload state, parts, and planned waypoints. Positions are sampled at approximately 10 Hz, with additional frames for state changes. Replay interpolates joint positions and applies discrete events at recorded boundaries. Recording is capped at 18,000 frames. Imported files are validated before playback.
+
+Run `npm run benchmark:replay` to compare replay completion at 30, 60 and 120 Hz. Replay is a visualization of recorded states and does not re-run collision planning.
+
 ## Architecture
 
 ```text
