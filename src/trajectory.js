@@ -25,3 +25,6 @@ export class TrajectoryRecorder{
  }
  stop(sim){this.capture(sim,true);this.recording=false;return this.frames;}
 }
+export function encodeTrajectory(frames){
+ return JSON.stringify({format:'kinetica-trajectory',version:TRAJECTORY_VERSION,units:'meters-radians-seconds',frames},null,2);
+}
