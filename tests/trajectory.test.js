@@ -25,3 +25,9 @@ test('replay interpolates joints and keeps discrete events at boundaries',()=>{
  assert.ok(Math.abs(mid.q.yaw-r.frames[0].q.yaw-.2)<1e-9);
  assert.equal(mid.grip,false);assert.equal(sampleTrajectory(r.frames,.05).grip,true);
 });
+test('invalid files are rejected',()=>{
+ const s=new Simulator(),r=new TrajectoryRecorder();r.start(s);
+ const data=JSON.parse(encodeTrajectory(r.frames));data.frames[0].q.yaw=null;
+ assert.throws(()=>parseTrajectory(JSON.stringify(data)));
+ assert.throws(()=>parseTrajectory('{}'));
+});
