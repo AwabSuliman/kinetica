@@ -53,3 +53,10 @@ export function sampleTrajectory(frames,time){
  return {...a,t,q:blend(a.q,b.q,joints,u),target:blend(a.target,b.target,axes,u),
   blocks:a.blocks.map((p,i)=>p.placed!==b.blocks[i].placed?copy(p):{...p,...blend(p,b.blocks[i],axes,u)})};
 }
+export function trajectoryView(frames,time){
+ const f=sampleTrajectory(frames,time);if(!f)return null;
+ let lo=0,hi=frames.length-1;
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(frames[mid].t<=f.t)lo=mid;else hi=mid-1;}
+ const tip=forward(f.q)[2],path=frames.slice(Math.max(0,lo-89),lo+1).map(p=>forward(p.q)[2]);
+ return {...f,tip,path,elapsed:f.t,projected:false,route:[]};
+}
