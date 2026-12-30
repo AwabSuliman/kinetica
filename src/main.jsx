@@ -16,7 +16,7 @@ function App(){
  return <div className="workbench">
   <header className="appbar">
    <div className="brand"><span className="brand-mark"><i/><i/><i/></span><strong>kinetica</strong><span className="brand-divider"/><span className="workspace-name">Robot workspace</span></div>
-   <div className="session-actions"><button className="toolbar-button secondary" onClick={r.reset}>↺ Reset</button><button className={'toolbar-button '+(hold?'run-button':'secondary')} onClick={r.togglePause}>{r.trajectory.replaying?(r.trajectory.playing?'Ⅱ Pause':'▶ Resume'):hold?'▶ Resume':'Ⅱ Pause'}</button><button className="toolbar-button run-button" onClick={r.demo}>▶ <span>Run demo</span></button><button className="toolbar-button export-button" title="Export session" aria-label="Export session" onClick={r.exportRun}>⇩ <span>Export</span></button></div>
+   <div className="session-actions"><button className="toolbar-button secondary" onClick={r.reset}>↺ Reset</button><button className={'toolbar-button '+(hold?'run-button':'secondary')} onClick={r.togglePause}>{r.trajectory.replaying?(r.trajectory.playing?'Ⅱ Pause':'▶ Resume'):hold?'▶ Resume':'Ⅱ Pause'}</button><button className="toolbar-button run-button" onClick={r.demo}>▶ <span>Run demo</span></button><button className="toolbar-button export-button" title="Export session" aria-label="Export session" disabled={mode==='replay'} onClick={r.exportRun}>⇩ <span>Export</span></button></div>
    <button className={'toolbar-button inspector-toggle '+(inspector?'active':'')} onClick={()=>setInspector(!inspector)} aria-expanded={inspector}>▥ <span>Inspector</span></button>
   </header>
   <main className="workspace-layout">
@@ -37,7 +37,7 @@ function App(){
    </section>
    {inspector&&<Inspector robot={r}/>}
   </main>
-  <footer className="statusbar"><div><span className={'indicator '+(state.blocked||hold?'alert':'on')}/>{status}<span className="status-divider"/><span>Mode: {mode==='camera'?'Webcam':mode==='demo'?'Demo':mode==='replay'?'Replay':'Manual'}</span></div><div className="session-metrics"><span>Parts <b>{state.placed}/3</b></span><span>Interventions <b>{state.rejections}</b></span><span>Time <b>{elapsed}s</b></span></div></footer>
+  <footer className="statusbar"><div><span className={'indicator '+(state.blocked||hold?'alert':'on')}/>{status}<span className="status-divider"/><span>Mode: {mode==='camera'?'Webcam':mode==='demo'?'Demo':mode==='replay'?'Replay':'Manual'}</span></div><div className="session-metrics"><span>Parts <b>{state.placed}/3</b></span><span>Interventions <b>{state.rejections??'—'}</b></span><span>Time <b>{elapsed}s</b></span></div></footer>
  </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
