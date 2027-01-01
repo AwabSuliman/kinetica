@@ -12,3 +12,18 @@ export function trajectorySegments(frames){
  });
  return segments;
 }
+
+// Keep the first frame and meaningful state changes as replay landmarks.
+export function trajectoryEvents(frames){
+ const events=[];
+ frames.forEach((frame,index)=>{
+  const previous=frames[index-1];
+  const reasons=[];
+  if(!previous||frame.cut)reasons.push('Segment start');
+  if(previous&&frame.grip!==previous.grip)reasons.push(frame.grip?'Gripper closed':'Gripper opened');
+  if(previous&&frame.held!==previous.held)reasons.push(frame.held?'Picked up '+frame.held:'Released '+previous.held);
+  if(previous&&frame.blocked!==previous.blocked)reasons.push(frame.blocked?'Motion blocked':'Motion resumed');
+  if(reasons.length)events.push({index,time:frame.t,label:reasons.join(' · ')});
+ });
+ return events;
+}
