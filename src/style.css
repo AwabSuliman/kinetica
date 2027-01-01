@@ -16,3 +16,9 @@
 .trajectory-meta{margin-left:auto;color:#92a0ac;font:10px ui-monospace,monospace}
 .trajectory-timeline{margin-top:8px}
 .trajectory-timeline input{flex:1;min-width:70px;accent-color:#e78647}
+.replay-analysis{margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+.replay-navigation,.replay-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.replay-navigation button,.replay-navigation select{border:1px solid #46505b;background:#343c45;border-radius:4px;padding:5px 8px;font-size:11px}
+.replay-navigation select{max-width:100%}
+.replay-summary{margin-top:8px;color:var(--muted);gap:14px}
+.replay-summary b{color:#dce1e6;font-family:ui-monospace,monospace;margin-left:3px}
