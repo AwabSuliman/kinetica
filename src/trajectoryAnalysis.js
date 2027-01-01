@@ -27,3 +27,22 @@ export function trajectoryEvents(frames){
  });
  return events;
 }
+
+export function summarizeTrajectory(frames){
+ let distance=0,errorSum=0,maxError=0;
+ let previousTip=null;
+ for(const frame of frames){
+  const tip=forward(frame.q)[2],error=dist(tip,frame.target);
+  if(previousTip&&!frame.cut)distance+=dist(previousTip,tip);
+  errorSum+=error;
+  maxError=Math.max(maxError,error);
+  previousTip=tip;
+ }
+ return {
+  duration:frames.at(-1)?.t||0,
+  segments:trajectorySegments(frames).length,
+  distance,
+  meanError:frames.length?errorSum/frames.length:0,
+  maxError
+ };
+}
