@@ -36,6 +36,8 @@ Select **Record** in the trajectory panel, then move the arm or run the sorting 
 
 Recordings include joint positions, targets, gripper and payload state, parts, and planned waypoints. Positions are sampled at approximately 10 Hz, with additional frames for state changes. Replay interpolates joint positions and applies discrete events at recorded boundaries. Replay keeps grasped parts attached to the interpolated endpoint, preserves recorded detour state, and updates the timeline and error chart from the active recording or imported file. Press Escape to pause playback. Diagnostics not captured by the trajectory format are shown as unavailable; use Save to export a replay rather than Export session (live telemetry). Starting a new sorting demo while recording adds a segment boundary at the reset pose, retaining earlier frames without interpolating or drawing a path across the simulation reset. Recording is capped at 18,000 frames. Imported files are validated before playback and capped at 32 MiB.
 
+During replay, use Previous event, Next event, or Jump to event to navigate gripper changes, payload changes, motion blocks, and segment starts. The replay summary reports segment count, sampled endpoint travel, and mean and peak target error. Travel excludes jumps at segment boundaries. Mean error is the arithmetic mean over recorded frames, so event-heavy recordings can weight some periods more heavily.
+
 Run `npm run benchmark:replay` to compare replay completion at 30, 60 and 120 Hz. Replay is a visualization of recorded states and does not re-run collision planning.
 
 ## Architecture
