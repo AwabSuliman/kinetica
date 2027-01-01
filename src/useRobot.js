@@ -124,7 +124,7 @@ export function useRobot(){
  const speedReplay=speed=>{if(replay.current&&[.25,.5,1,2,4].includes(speed))replay.current.clock.speed=speed;};
  const stepEvent=direction=>{
   const session=replay.current;if(!session)return;
-  const event=adjacentEvent(trajectoryEvents(session.frames),session.clock.time,direction);
+  const event=adjacentEvent(replayAnalysis?.events||[],session.clock.time,direction);
   if(event){session.clock.playing=false;session.clock.seek(event.time,session.frames.at(-1).t);}
  };
  return {trajectory,replayAnalysis,stepEvent,toggleRecording,startReplay:()=>startReplay(recorder.current.frames),importTrajectory,exportTrajectory,exitReplay,toggleReplay,seekReplay,speedReplay,canvas,video,overlay,mode,state,visionStatus,visionError,tracking,hold,height,manual,demo,startCamera,tool,setTool,renderMode,pointerDown,pointerMove,pointerUp,resetView,setView,zoomIn(){zoom(camera.current,-180);},zoomOut(){zoom(camera.current,180);},reset,exportRun,togglePause(){if(replay.current){toggleReplay();return;}paused.current=!paused.current;setHold(paused.current);},changeHeight(y){setHeight(y);s.setTarget({...s.target,y});},toggleGrip(){if(!paused.current)s.setGrip(!s.grip);},calibrate(){lastSeen.current=0;hand.current.point=null;}};
