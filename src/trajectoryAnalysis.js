@@ -46,3 +46,9 @@ export function summarizeTrajectory(frames){
   maxError
  };
 }
+
+// Skip the current landmark when stepping forward or backward.
+export function adjacentEvent(events,time,direction){
+ if(direction>0)return events.find(event=>event.time>time+1e-6)||null;
+ return events.findLast(event=>event.time<time-1e-6)||null;
+}
