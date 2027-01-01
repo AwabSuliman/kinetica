@@ -19,6 +19,22 @@ export function TrajectoryPanel({robot:r}){
    <input id="replay-time" type="range" min="0" max={t.duration||0} step=".01" value={t.time} onChange={e=>r.seekReplay(Number(e.target.value))}/>
    <select aria-label="Replay speed" value={t.speed} onChange={e=>r.speedReplay(Number(e.target.value))}>{[.25,.5,1,2,4].map(n=><option key={n} value={n}>{n}×</option>)}</select>
   </div>}
+  {t.replaying&&r.replayAnalysis&&<div className="replay-analysis">
+   <div className="replay-navigation">
+    <button onClick={()=>r.stepEvent(-1)} disabled={!r.replayAnalysis.events.some(e=>e.time<t.time-1e-6)}>Previous event</button>
+    <button onClick={()=>r.stepEvent(1)} disabled={!r.replayAnalysis.events.some(e=>e.time>t.time+1e-6)}>Next event</button>
+    <select aria-label="Jump to recorded event" value="" onChange={e=>r.seekReplay(Number(e.target.value))}>
+     <option value="" disabled>Jump to event</option>
+     {r.replayAnalysis.events.map(event=><option key={event.index} value={event.time}>{seconds(event.time)} · {event.label}</option>)}
+    </select>
+   </div>
+   <div className="replay-summary">
+    <span>Segments <b>{r.replayAnalysis.summary.segments}</b></span>
+    <span>TCP travel <b>{r.replayAnalysis.summary.distance.toFixed(2)} m</b></span>
+    <span>Mean error <b>{(r.replayAnalysis.summary.meanError*100).toFixed(1)} cm</b></span>
+    <span>Peak error <b>{(r.replayAnalysis.summary.maxError*100).toFixed(1)} cm</b></span>
+   </div>
+  </div>}
   {t.error&&<p className="warning" role="alert">{t.error}</p>}
  </section>;
 }
